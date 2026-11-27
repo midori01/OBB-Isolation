@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Fix the scope to System Framework; other apps cannot be selected.
+- Migrate module loading and hooking to modern Xposed API 102, now required.
+- Keep the existing storage restriction policy and official signing identity.
+- Verify static scope metadata and compile-only API exclusion during builds.
+
 ## 1.0.1
 
 - Publish the module with English-only resources and documentation.

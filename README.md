@@ -13,14 +13,18 @@ storage view while preserving its APK installation authorization.
 
 1. Download the signed APK from [Releases](https://github.com/midori01/OBB-Isolation/releases).
 2. Install the APK and enable **OBB Isolation** in LSPosed.
-3. Select **System Framework** only, then reboot.
+3. Verify the fixed **System Framework** scope, then reboot.
+
+The scope is static: LSPosed cannot add or select other applications. The module
+can still be enabled or disabled as a whole.
 
 The module applies to ordinary applications across users. Individual apps do not
 need to be added to its LSPosed scope. To undo the policy, disable the module and
 reboot.
 
-Android 12 or newer is required by the APK. Runtime compatibility also depends on
-the ROM exposing the expected storage-service methods and LSPosed supporting them.
+Android 12 or newer and an LSPosed build implementing modern Xposed API 102 are
+required. Older legacy-only frameworks are not supported. Runtime compatibility
+also depends on the ROM exposing the expected storage-service methods and LSPosed supporting them.
 Verified on a Pixel 10 Pro Fold running Android 17 with LSPosed 2.2.1.
 Other ROMs and Android versions have not been verified.
 
@@ -43,6 +47,10 @@ application detection results. It is not a general filesystem isolation system:
 other special access paths and additional privileges are outside its scope.
 
 ## Implementation
+
+The module declares `staticScope=true` in `META-INF/xposed/module.prop` and lists
+only `system` in `META-INF/xposed/scope.list`. It uses the modern API 102 module
+entry and system-server lifecycle callback, with no legacy entry.
 
 The module runs in `system_server` and hooks
 `StorageManagerService.getMountModeInternal(int, String)`. When Android returns
@@ -77,8 +85,10 @@ SDK `android.jar` if it is not at `$ANDROID_HOME/platforms/android-34/android.ja
 SDK's native build-tool executables directly on Android.
 
 Outputs are written to `dist/`. `bash build.sh unsigned` produces only the aligned
-unsigned APK. Every build runs the UID and mount-policy tests first. The minimal
-Xposed API declarations in `stubs/` are compile-only and are not packaged in the APK.
+unsigned APK. Every build runs the UID and mount-policy tests first. The pinned
+libxposed API 102.0.0 is downloaded from Maven Central, verified against its SHA-256
+digest, and used only at compile time. It is not packaged in the APK. A build check
+verifies the packaged static scope, entry superclass, and absence of API classes.
 Android SDK binaries are not distributed in this repository.
 
 For release signing, export `OBB_KEYSTORE`, `OBB_KEY_ALIAS`, `OBB_STORE_PASSWORD`,
@@ -111,8 +121,8 @@ commit and matching tag:
 
 ```sh
 git push origin main
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 Official releases retain the original signing identity, including compatibility
@@ -123,15 +133,17 @@ with the locally installed 1.0.0 build.
 The policy tests cover ordinary and secondary-user apps, privileged installers,
 system/isolated/SDK-sandbox UIDs, invalid UIDs, and unrelated mount modes.
 
-After reboot on the tested Pixel, the module loaded, the installation app-op
-remained allowed, and Duck Detector no longer had the `ext_obb_rw` group. The
+With the 1.0.x legacy entry, after reboot on the tested Pixel, the module loaded,
+the installation app-op remained allowed, and Duck Detector no longer had the `ext_obb_rw` group. The
 previously detected application's data and OBB directories still existed, and
 the detector no longer reported it with directory-deletion automation disabled.
-End-to-end installation of an in-app update has not yet been verified.
+End-to-end installation of an in-app update has not yet been verified. Version
+1.1.0 retains the policy but uses the modern module lifecycle; the new entry must
+be verified again after reboot.
 
 To verify your device, keep the test directories present and disable any cleanup
 automation. Check directory access, the app's own storage, and installation of a
-downloaded APK. LSPosed logs include `OBB Isolation: enabled` and, when first
+downloaded APK. LSPosed logs include `OBB Isolation` with `enabled` and, when first
 applied, `restricted installer storage`.
 
 ## License

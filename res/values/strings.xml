@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OBB Isolation</string>
-    <string name="module_description">Author: Midori. Separates APK installation permission from access to other apps\' OBB directories. Applies to ordinary apps; privileged installers retain their access. Scope: System Framework. Reboot after enabling.</string>
-    <string-array name="xposed_scope"><item>android</item></string-array>
+    <string name="module_description">Author: Midori. Separates APK installation permission from access to other apps\' OBB directories. Applies to ordinary apps; privileged installers retain their access. Fixed scope: System Framework only. Reboot after enabling.</string>
 </resources>

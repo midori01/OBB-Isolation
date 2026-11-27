@@ -21,21 +21,24 @@ align_tool="$(resolve_tool zipalign)"
 version="$(python3 scripts/version.py)"
 work="build/work"
 rm -rf "$work"
-mkdir -p "$work/stubs" "$work/classes" "$work/dex" "$work/tests" dist
-mapfile -d '' stub_sources < <(find stubs -name '*.java' -print0)
+mkdir -p "$work/classes" "$work/dex" "$work/tests" dist
+python3 scripts/prepare_api.py
+api_jar="build/dependencies/libxposed-api-102.0.0.jar"
 mapfile -d '' main_sources < <(find src -name '*.java' -print0)
 mapfile -d '' test_sources < <(find tests -name '*.java' -print0)
-javac --release 11 -d "$work/stubs" "${stub_sources[@]}"
-javac --release 11 -cp "$work/stubs:$android_jar" -d "$work/classes" "${main_sources[@]}"
+javac --release 11 -cp "$api_jar:$android_jar" -d "$work/classes" "${main_sources[@]}"
 javac --release 11 -cp "$work/classes" -d "$work/tests" "${test_sources[@]}"
 java -cp "$work/classes:$work/tests" com.midori.obbisolation.MountPolicyTest
 mapfile -d '' classes < <(find "$work/classes" -name '*.class' -print0)
-"$d8_tool" --release --min-api 31 --lib "$android_jar" --classpath "$work/stubs" --output "$work/dex" "${classes[@]}"
+"$d8_tool" --release --min-api 31 --lib "$android_jar" --classpath "$api_jar" --output "$work/dex" "${classes[@]}"
 "$aapt_tool" compile --dir res -o "$work/resources.zip"
-"$aapt_tool" link --manifest AndroidManifest.xml -I "$android_jar" -A assets -o "$work/unaligned.apk" "$work/resources.zip"
+"$aapt_tool" link --manifest AndroidManifest.xml -I "$android_jar" -o "$work/unaligned.apk" "$work/resources.zip"
 (cd "$work/dex" && zip -q ../unaligned.apk classes.dex)
+apk_path="$PWD/$work/unaligned.apk"
+(cd meta && zip -q "$apk_path" META-INF/xposed/*)
 unsigned="dist/OBB-Isolation-$version-unsigned.apk"
 "$align_tool" -f 4 "$work/unaligned.apk" "$unsigned"
+python3 scripts/check_apk.py "$unsigned"
 if [[ "$mode" != unsigned ]]; then
     bash scripts/sign.sh "$unsigned" "$mode" "$version"
 fi
