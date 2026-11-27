@@ -1,0 +1,9 @@
+/build/
+/dist/
+/libs/
+/INSTALLATION.json
+*.jks
+*.keystore
+*.log
+.env
+local.properties
