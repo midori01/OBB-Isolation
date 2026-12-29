@@ -55,7 +55,9 @@ entry and system-server lifecycle callback, with no legacy entry.
 The module runs in `system_server` and hooks
 `StorageManagerService.getMountModeInternal(int, String)`. When Android returns
 `MOUNT_MODE_EXTERNAL_INSTALLER` for an ordinary app without privileged installation
-permission, it substitutes `MOUNT_MODE_EXTERNAL_DEFAULT`.
+permission, it substitutes `MOUNT_MODE_EXTERNAL_DEFAULT`. On ROMs that merge this
+method into its caller, such as One UI 7, it hooks
+`StorageManagerInternalImpl.getExternalStorageMountMode(int, String)` instead.
 
 Mount-mode constants are read at runtime. The local storage-service caller is
 deoptimized to prevent ART inlining from bypassing the hook. Both process startup
@@ -121,8 +123,8 @@ commit and matching tag:
 
 ```sh
 git push origin main
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
 Official releases retain the original signing identity, including compatibility

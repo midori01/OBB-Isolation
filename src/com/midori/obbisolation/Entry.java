@@ -26,14 +26,18 @@ public final class Entry extends XposedModule {
             if (installer == ordinary) throw new IllegalStateException("Invalid mount modes");
             Field contextField = storage.getDeclaredField("mContext");
             contextField.setAccessible(true);
-            Method resolve = storage.getDeclaredMethod("getMountModeInternal", int.class, String.class);
+            Class<?> local = Class.forName(
+                    "com.android.server.StorageManagerService$StorageManagerInternalImpl", false, loader);
+            Method caller = local.getDeclaredMethod("getExternalStorageMountMode", int.class, String.class);
+            Method internal = findMethod(storage, "getMountModeInternal", int.class, String.class);
+            // One UI merges getMountModeInternal into its caller, so hook the caller there.
+            Method resolve = internal != null ? internal : caller;
+            Field outerField = internal != null ? null : local.getDeclaredField("this$0");
+            if (outerField != null) outerField.setAccessible(true);
             if (resolve.getReturnType() != int.class) throw new NoSuchMethodException("Return type changed");
             resolve.setAccessible(true);
 
             // Calls through the local service must reach the hook even on optimized ROMs.
-            Class<?> local = Class.forName(
-                    "com.android.server.StorageManagerService$StorageManagerInternalImpl", false, loader);
-            Method caller = local.getDeclaredMethod("getExternalStorageMountMode", int.class, String.class);
             deoptimize(caller);
 
             hook(resolve).intercept(chain -> {
@@ -46,7 +50,9 @@ public final class Entry extends XposedModule {
                 int original = (Integer) result;
                 if (!MountPolicy.shouldRestrict(original, installer, uid, false)) return result;
                 try {
-                    Context context = (Context) contextField.get(chain.getThisObject());
+                    Object service = chain.getThisObject();
+                    if (outerField != null) service = outerField.get(service);
+                    Context context = (Context) contextField.get(service);
                     // Preserve real INSTALL_PACKAGES holders, not apps that merely request installs.
                     boolean privileged = context.checkPermission(
                             "android.permission.INSTALL_PACKAGES", -1, uid)
@@ -67,6 +73,14 @@ public final class Entry extends XposedModule {
                     + installer + " -> " + ordinary + "; privileged installers exempt");
         } catch (Throwable failure) {
             logFailure(failure);
+        }
+    }
+
+    private static Method findMethod(Class<?> owner, String name, Class<?>... types) {
+        try {
+            return owner.getDeclaredMethod(name, types);
+        } catch (NoSuchMethodException missing) {
+            return null;
         }
     }
 

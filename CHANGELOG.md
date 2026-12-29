@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Support One UI 7, which merges `getMountModeInternal` into its caller.
+
 ## 1.1.0
 
 - Fix the scope to System Framework; other apps cannot be selected.
